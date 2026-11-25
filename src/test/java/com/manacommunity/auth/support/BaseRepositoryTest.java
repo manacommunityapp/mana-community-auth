@@ -17,5 +17,6 @@ import org.springframework.test.context.ActiveProfiles;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@org.springframework.context.annotation.Import(com.manacommunity.auth.config.JpaConfig.class)
 public abstract class BaseRepositoryTest {
 }

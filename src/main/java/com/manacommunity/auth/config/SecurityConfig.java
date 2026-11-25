@@ -58,7 +58,7 @@ import java.util.List;
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig { // BUG FIX: was package-private
 
-    @Autowired
+    @Autowired(required = false)
     private AppUserRepository userRepository;
 
     @Autowired
@@ -102,6 +102,9 @@ public class SecurityConfig { // BUG FIX: was package-private
     @Bean
     public UserDetailsService userDetailsService() {
         return email -> {
+            if (userRepository == null) {
+                throw new UsernameNotFoundException("AppUserRepository not available in slice test context: " + email);
+            }
             AppUser user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
             return new UserPrincipal(

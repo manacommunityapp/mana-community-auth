@@ -1,7 +1,7 @@
 package com.manacommunity.auth.user.controller;
 
-import com.manacommunity.auth.user.model.UserSession;
-import com.manacommunity.auth.user.repository.UserSessionRepository;
+import com.manacommunity.common.user.model.UserSession;
+import com.manacommunity.common.user.repository.UserSessionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
