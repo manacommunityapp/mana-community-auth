@@ -34,6 +34,7 @@ public class PrivacyController {
     private final LoggedInUserService loggedInUserService;
     private final ConsentRecordRepository consentRepo;
     private final DataRightsRequestRepository rightsRepo;
+    private final com.manacommunity.common.user.repository.AppUserRepository appUserRepo;
     private final EmailService emailService;
     private final DataRightsRateLimiter rateLimiter;
 
@@ -254,8 +255,23 @@ public class PrivacyController {
 
     @GetMapping("/admin/data-rights")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','COMMUNITY_ADMIN')")
-    public ResponseEntity<?> getAdminDataRightsRequests() {
-        return ResponseEntity.ok(rightsRepo.findByStatusOrderByCreatedAtAsc("PENDING"));
+    public ResponseEntity<?> getAdminDataRightsRequests(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        AppUser admin = loggedInUserService.resolve(principal);
+        List<DataRightsRequest> pending = rightsRepo.findByStatusOrderByCreatedAtAsc("PENDING");
+        if ("SUPER_ADMIN".equalsIgnoreCase(admin.getRole())) {
+            return ResponseEntity.ok(pending);
+        }
+        Long adminCommId = admin.getCommunity() != null ? admin.getCommunity().getId() : null;
+        if (adminCommId == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        List<DataRightsRequest> scoped = pending.stream()
+                .filter(r -> r.getUserId() != null && appUserRepo.findById(r.getUserId())
+                        .map(u -> u.getCommunity() != null && adminCommId.equals(u.getCommunity().getId()))
+                        .orElse(false))
+                .toList();
+        return ResponseEntity.ok(scoped);
     }
 
     @PostMapping("/admin/data-rights/{id}/process")
@@ -267,6 +283,18 @@ public class PrivacyController {
         AppUser admin = loggedInUserService.resolve(principal);
         DataRightsRequest req = rightsRepo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Request not found: " + id));
+        if (!"SUPER_ADMIN".equalsIgnoreCase(admin.getRole())) {
+            Long adminCommId = admin.getCommunity() != null ? admin.getCommunity().getId() : null;
+            Long targetCommId = req.getUserId() != null
+                    ? appUserRepo.findById(req.getUserId())
+                            .map(u -> u.getCommunity() != null ? u.getCommunity().getId() : null)
+                            .orElse(null)
+                    : null;
+            if (adminCommId == null || !adminCommId.equals(targetCommId)) {
+                throw new com.manacommunity.common.exception.UnauthorizedActionException(
+                        "Access denied: data rights request belongs to another community");
+            }
+        }
         req.setStatus(Objects.toString(body.get("status"), "COMPLETED").toUpperCase());
         req.setAdminNotes(body.get("notes"));
         req.setProcessedBy(admin.getId());
@@ -320,8 +348,10 @@ public class PrivacyController {
             @RequestBody(required = false) Map<String, String> body,
             @AuthenticationPrincipal UserPrincipal principal) {
         AppUser user = loggedInUserService.resolve(principal);
+        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
         String notes = (body != null) ? body.get("notes") : null;
-        return ResponseEntity.ok(dataDeletionService.processDeletion(id, user.getId(), notes));
+        return ResponseEntity.ok(dataDeletionService.processDeletion(id, user.getId(), notes, communityId, isSuperAdmin));
     }
 
     @PostMapping("/admin/deletion-requests/{id}/reject")
@@ -331,8 +361,10 @@ public class PrivacyController {
             @RequestBody(required = false) Map<String, String> body,
             @AuthenticationPrincipal UserPrincipal principal) {
         AppUser user = loggedInUserService.resolve(principal);
+        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
         String notes = (body != null) ? body.get("notes") : null;
-        return ResponseEntity.ok(dataDeletionService.rejectRequest(id, user.getId(), notes));
+        return ResponseEntity.ok(dataDeletionService.rejectRequest(id, user.getId(), notes, communityId, isSuperAdmin));
     }
 
     // ── Retention Policies ─────────────────────────────────────────────────

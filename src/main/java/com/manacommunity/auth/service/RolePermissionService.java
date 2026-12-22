@@ -14,8 +14,13 @@ public interface RolePermissionService {
      */
     void updateRolePermissions(String roleName, Long communityId, List<String> permissions);
 
-    /** Overwrites user-specific permission overrides for the given user. */
-    void updateUserPermissions(Long userId, String role, List<String> permissions);
+    /** Overwrites user-specific permission overrides for the given user (scoped to callerCommunityId when non-null). */
+    void updateUserPermissions(Long userId, String role, List<String> permissions, Long callerCommunityId);
+
+    /** Overwrites user-specific permission overrides for the given user (unscoped internal/test overload). */
+    default void updateUserPermissions(Long userId, String role, List<String> permissions) {
+        updateUserPermissions(userId, role, permissions, null);
+    }
 
     /** Returns the user-specific permission keys for a given user. */
     List<String> getUserPermissions(Long userId);

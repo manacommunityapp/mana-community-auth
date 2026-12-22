@@ -223,13 +223,27 @@ public class UserController {
         return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(body);
     }
 
+    private AppUser resolveAuthorizedTargetUser(Long id, UserPrincipal principal) {
+        AppUser loggedInUser = loggedInUserService.resolve(principal);
+        AppUser target = appUserRepo.findById(id)
+                .orElseThrow(() -> new com.manacommunity.common.exception.ResourceNotFoundException("User", id));
+        if (!ROLE_SUPER_ADMIN.equalsIgnoreCase(loggedInUser.getRole())) {
+            Long callerComm = loggedInUser.getCommunity() != null ? loggedInUser.getCommunity().getId() : null;
+            Long targetComm = target.getCommunity() != null ? target.getCommunity().getId() : null;
+            if (callerComm == null || !callerComm.equals(targetComm)) {
+                throw new com.manacommunity.common.exception.UnauthorizedActionException(
+                        "Access denied: user belongs to another community.");
+            }
+        }
+        return target;
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','COMMUNITY_ADMIN')")
     public ResponseEntity<UserResponse> getUserById(
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal) {
-        AppUser user = appUserRepo.findById(id)
-                .orElseThrow(() -> new com.manacommunity.common.exception.ResourceNotFoundException("User", id));
+        AppUser user = resolveAuthorizedTargetUser(id, principal);
         return ResponseEntity.ok(UserResponse.builder()
                 .id(user.getId())
                 .fullName(user.getFullName())
@@ -251,9 +265,10 @@ public class UserController {
 
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','COMMUNITY_ADMIN')")
-    public ResponseEntity<Void> toggleUserStatus(@PathVariable Long id) {
-        AppUser user = appUserRepo.findById(id)
-                .orElseThrow(() -> new com.manacommunity.common.exception.ResourceNotFoundException("User", id));
+    public ResponseEntity<Void> toggleUserStatus(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        AppUser user = resolveAuthorizedTargetUser(id, principal);
         user.setIsActive(!user.getIsActive());
         appUserRepo.save(user);
         return ResponseEntity.ok().build();
@@ -262,9 +277,11 @@ public class UserController {
     @PutMapping("/{id}/role")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @org.springframework.transaction.annotation.Transactional
-    public ResponseEntity<Void> updateUserRole(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
-        AppUser user = appUserRepo.findById(id)
-                .orElseThrow(() -> new com.manacommunity.common.exception.ResourceNotFoundException("User", id));
+    public ResponseEntity<Void> updateUserRole(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, String> body,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        AppUser user = resolveAuthorizedTargetUser(id, principal);
         String newRole = body.get("role");
         if (newRole == null) {
             throw new com.manacommunity.common.exception.InvalidInputException("Role is required");
@@ -311,9 +328,11 @@ public class UserController {
 
     @PutMapping("/{id}/kyc")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','COMMUNITY_ADMIN')")
-    public ResponseEntity<Void> updateUserKycStatus(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
-        AppUser user = appUserRepo.findById(id)
-                .orElseThrow(() -> new com.manacommunity.common.exception.ResourceNotFoundException("User", id));
+    public ResponseEntity<Void> updateUserKycStatus(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, String> body,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        AppUser user = resolveAuthorizedTargetUser(id, principal);
         String status = body.get("status");
         if (status == null || (!status.equals("VERIFIED") && !status.equals("REJECTED") && !status.equals("PENDING"))) {
             throw new com.manacommunity.common.exception.InvalidInputException("Valid status (PENDING, VERIFIED, REJECTED) is required");

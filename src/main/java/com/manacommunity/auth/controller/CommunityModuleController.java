@@ -3,10 +3,13 @@ package com.manacommunity.auth.controller;
 import com.manacommunity.auth.dto.CommunityModuleBulkRequest;
 import com.manacommunity.auth.dto.CommunityModuleResponse;
 import com.manacommunity.auth.service.CommunityModuleService;
+import com.manacommunity.common.exception.UnauthorizedActionException;
+import com.manacommunity.common.user.security.UserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,14 +22,32 @@ public class CommunityModuleController {
 
     private final CommunityModuleService communityModuleService;
 
+    private static void assertCommunityAccess(UserPrincipal principal, Long communityId) {
+        if (principal == null) {
+            throw new UnauthorizedActionException("Authentication required");
+        }
+        boolean isSuperAdmin = principal.getAuthorities() != null && principal.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+        if (!isSuperAdmin && (principal.getCommunityId() == null || !principal.getCommunityId().equals(communityId))) {
+            throw new UnauthorizedActionException("Access denied: cannot view modules for another community");
+        }
+    }
+
     @GetMapping("/{communityId}")
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','COMMUNITY_ADMIN')")
-    public ResponseEntity<List<CommunityModuleResponse>> getModules(@PathVariable Long communityId) {
+    public ResponseEntity<List<CommunityModuleResponse>> getModules(
+            @PathVariable Long communityId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        assertCommunityAccess(principal, communityId);
         return ResponseEntity.ok(communityModuleService.getModulesForCommunity(communityId));
     }
 
     @GetMapping("/{communityId}/keys")
-    public ResponseEntity<List<String>> getEnabledKeys(@PathVariable Long communityId) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<String>> getEnabledKeys(
+            @PathVariable Long communityId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        assertCommunityAccess(principal, communityId);
         return ResponseEntity.ok(communityModuleService.getEnabledModuleKeys(communityId));
     }
 

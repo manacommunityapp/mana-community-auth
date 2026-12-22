@@ -2,6 +2,7 @@ package com.manacommunity.auth.kyc.service;
 
 import com.manacommunity.auth.kyc.entity.KycVerificationRequest;
 import com.manacommunity.auth.kyc.repository.KycVerificationRequestRepository;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -47,9 +48,15 @@ public class KycVerificationService {
     }
 
     @Transactional
-    public KycVerificationRequest verifyAadhaarOtp(Long requestId, String otp) {
+    public KycVerificationRequest verifyAadhaarOtp(Long requestId, String otp, Long actorUserId, Long communityId, boolean isSuperAdmin) {
         KycVerificationRequest req = repo.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("KYC request not found: " + requestId));
+        if (!isSuperAdmin && (actorUserId == null || !actorUserId.equals(req.getResidentId()))) {
+            throw new UnauthorizedActionException("Access denied: cannot verify another user's KYC OTP");
+        }
+        if (!isSuperAdmin && communityId != null && req.getCommunityId() != null && !communityId.equals(req.getCommunityId())) {
+            throw new UnauthorizedActionException("Access denied: KYC request belongs to another community");
+        }
 
         boolean accepted = kycApiClient.verifyAadhaarOtp(req.getExternalRef(), otp);
         if (accepted) {
@@ -88,9 +95,12 @@ public class KycVerificationService {
     }
 
     @Transactional
-    public KycVerificationRequest approveManualKyc(Long requestId, Long approvedBy) {
+    public KycVerificationRequest approveManualKyc(Long requestId, Long approvedBy, Long communityId, boolean isSuperAdmin) {
         KycVerificationRequest req = repo.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("KYC request not found: " + requestId));
+        if (!isSuperAdmin && (communityId == null || !communityId.equals(req.getCommunityId()))) {
+            throw new UnauthorizedActionException("Access denied: KYC request belongs to another community");
+        }
         req.setStatus("VERIFIED");
         req.setVerifiedBy(approvedBy);
         req.setVerifiedAt(Instant.now());
@@ -100,9 +110,12 @@ public class KycVerificationService {
     }
 
     @Transactional
-    public KycVerificationRequest rejectKyc(Long requestId, Long rejectedBy, String reason) {
+    public KycVerificationRequest rejectKyc(Long requestId, Long rejectedBy, String reason, Long communityId, boolean isSuperAdmin) {
         KycVerificationRequest req = repo.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("KYC request not found: " + requestId));
+        if (!isSuperAdmin && (communityId == null || !communityId.equals(req.getCommunityId()))) {
+            throw new UnauthorizedActionException("Access denied: KYC request belongs to another community");
+        }
         req.setStatus("REJECTED");
         req.setVerifiedBy(rejectedBy);
         req.setRejectionReason(reason);

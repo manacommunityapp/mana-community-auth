@@ -2,6 +2,7 @@ package com.manacommunity.auth.privacy;
 
 import com.manacommunity.common.exception.InvalidInputException;
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.auth.privacy.dto.DataDeletionRequestDto;
 import com.manacommunity.common.enums.AuditAction;
 import com.manacommunity.common.enums.AuditModule;
@@ -85,9 +86,13 @@ public class DataDeletionService {
     }
 
     @Transactional
-    public DataDeletionRequestDto processDeletion(Long requestId, Long processedByUserId, String notes) {
+    public DataDeletionRequestDto processDeletion(Long requestId, Long processedByUserId, String notes,
+                                                  Long callerCommunityId, boolean isSuperAdmin) {
         DataDeletionRequest request = requestRepo.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("DataDeletionRequest", requestId));
+        if (!isSuperAdmin && (callerCommunityId == null || !callerCommunityId.equals(request.getCommunityId()))) {
+            throw new UnauthorizedActionException("Access denied: deletion request belongs to another community");
+        }
 
         if (request.getStatus() == DataDeletionRequest.DeletionStatus.COMPLETED) {
             throw new InvalidInputException("Request has already been processed.");
@@ -151,9 +156,13 @@ public class DataDeletionService {
     }
 
     @Transactional
-    public DataDeletionRequestDto rejectRequest(Long requestId, Long processedByUserId, String notes) {
+    public DataDeletionRequestDto rejectRequest(Long requestId, Long processedByUserId, String notes,
+                                                Long callerCommunityId, boolean isSuperAdmin) {
         DataDeletionRequest request = requestRepo.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("DataDeletionRequest", requestId));
+        if (!isSuperAdmin && (callerCommunityId == null || !callerCommunityId.equals(request.getCommunityId()))) {
+            throw new UnauthorizedActionException("Access denied: deletion request belongs to another community");
+        }
 
         request.setStatus(DataDeletionRequest.DeletionStatus.REJECTED);
         request.setProcessedAt(LocalDateTime.now());

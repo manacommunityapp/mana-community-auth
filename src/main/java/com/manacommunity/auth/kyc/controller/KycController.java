@@ -43,15 +43,21 @@ public class KycController {
             @RequestBody AadhaarInitiateRequest req) {
         AppUser user = loggedInUserService.resolve(principal);
         idNumberProtector.rejectRawIdNumber(req.getAadhaarNumber(), "aadhaarNumber", "'aadhaarHash'");
+        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : req.getCommunityId();
         KycVerificationRequest result = kycService.initiateAadhaarOtp(
-                user.getId(), req.getCommunityId(), req.getAadhaarHash(), req.getAadhaarLast4());
+                user.getId(), communityId, req.getAadhaarHash(), req.getAadhaarLast4());
         return ResponseEntity.ok(ApiResponse.ok(result, "OTP sent to registered Aadhaar mobile"));
     }
 
     @PostMapping("/aadhaar/verify")
     public ResponseEntity<ApiResponse<KycVerificationRequest>> verifyAadhaar(
+            @AuthenticationPrincipal UserPrincipal principal,
             @RequestBody AadhaarVerifyRequest req) {
-        KycVerificationRequest result = kycService.verifyAadhaarOtp(req.getRequestId(), req.getOtp());
+        AppUser user = loggedInUserService.resolve(principal);
+        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
+        KycVerificationRequest result = kycService.verifyAadhaarOtp(
+                req.getRequestId(), req.getOtp(), user.getId(), communityId, isSuperAdmin);
         String message = "VERIFIED".equals(result.getStatus()) ? "KYC verified" : "OTP verification failed";
         return ResponseEntity.ok(ApiResponse.ok(result, message));
     }
@@ -63,8 +69,9 @@ public class KycController {
         AppUser user = loggedInUserService.resolve(principal);
         idNumberProtector.rejectRawIdNumber(req.getIdNumber(), "idNumber",
                 "'idNumberHash' and 'idNumberLast4'");
+        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : req.getCommunityId();
         KycVerificationRequest result = kycService.submitDocumentForReview(
-                user.getId(), req.getCommunityId(), req.getIdType(),
+                user.getId(), communityId, req.getIdType(),
                 req.getIdNumberHash(), req.getIdNumberLast4(), req.getDocumentUrl());
         return ResponseEntity.ok(ApiResponse.ok(result, "Document submitted for review"));
     }
@@ -113,7 +120,9 @@ public class KycController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal) {
         AppUser user = loggedInUserService.resolve(principal);
-        KycVerificationRequest result = kycService.approveManualKyc(id, user.getId());
+        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
+        KycVerificationRequest result = kycService.approveManualKyc(id, user.getId(), communityId, isSuperAdmin);
         return ResponseEntity.ok(ApiResponse.ok(result, "KYC approved"));
     }
 
@@ -124,7 +133,9 @@ public class KycController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestBody KycRejectRequest req) {
         AppUser user = loggedInUserService.resolve(principal);
-        KycVerificationRequest result = kycService.rejectKyc(id, user.getId(), req.getReason());
+        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
+        KycVerificationRequest result = kycService.rejectKyc(id, user.getId(), req.getReason(), communityId, isSuperAdmin);
         return ResponseEntity.ok(ApiResponse.ok(result, "KYC rejected"));
     }
 }

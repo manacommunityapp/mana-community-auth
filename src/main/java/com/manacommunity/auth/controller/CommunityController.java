@@ -64,7 +64,7 @@ public class CommunityController {
 
     /**
      * PUT /api/communities/{id}
-     * Updates an existing community. Restricted to ADMIN and SUPER_ADMIN.
+     * Updates an existing community. Non-SUPER_ADMIN admins may only update their own community.
      */
     @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     @PutMapping("/{id}")
@@ -72,14 +72,21 @@ public class CommunityController {
             @PathVariable Long id,
             @Valid @RequestBody CommunityResponse request,
             @AuthenticationPrincipal UserPrincipal principal) {
+        AppUser user = loggedInUserService.resolve(principal);
+        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        Long callerCommunityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
+        if (!isSuperAdmin && (callerCommunityId == null || !callerCommunityId.equals(id))) {
+            throw new com.manacommunity.common.exception.UnauthorizedActionException(
+                    "Access denied: cannot modify another community");
+        }
         return ResponseEntity.ok(communityService.updateCommunity(id, request));
     }
 
     /**
      * DELETE /api/communities/{id}
-     * Soft-deletes a community (sets active=false). Restricted to ADMIN and SUPER_ADMIN.
+     * Soft-deletes a community (sets active=false). Restricted to SUPER_ADMIN.
      */
-    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCommunity(
             @PathVariable Long id,
