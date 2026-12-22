@@ -32,6 +32,7 @@ class RolePermissionServiceTest {
     @Mock RoleRepository roleRepo;
     @Mock RolePermissionRepository rolePermissionRepo;
     @Mock AppUserRepository appUserRepo;
+    @Mock com.manacommunity.common.security.AuditService auditService;
 
     @InjectMocks RolePermissionServiceImpl service;
 

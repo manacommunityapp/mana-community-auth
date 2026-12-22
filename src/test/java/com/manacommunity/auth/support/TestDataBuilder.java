@@ -26,6 +26,8 @@ public final class TestDataBuilder {
                 .id(id)
                 .name("Test Community")
                 .inviteCode(inviteCode)
+                .type("APARTMENT")
+                .active(true)
                 .build();
     }
 

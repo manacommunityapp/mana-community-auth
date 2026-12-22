@@ -4,8 +4,8 @@ import com.manacommunity.common.security.CorrelationIdFilter;
 
 import com.manacommunity.common.security.AuditLogService;
 
-import com.manacommunity.auth.user.model.UserSession;
-import com.manacommunity.auth.user.repository.UserSessionRepository;
+import com.manacommunity.common.user.model.UserSession;
+import com.manacommunity.common.user.repository.UserSessionRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;

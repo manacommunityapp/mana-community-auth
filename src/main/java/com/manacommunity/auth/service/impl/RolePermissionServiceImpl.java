@@ -7,6 +7,7 @@ import com.manacommunity.common.enums.AuditModule;
 import com.manacommunity.common.security.AuditService;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.common.user.model.AppUser;
 import com.manacommunity.common.model.Role;
 import com.manacommunity.common.model.RolePermission;
@@ -83,9 +84,16 @@ public class RolePermissionServiceImpl implements RolePermissionService {
 
     @Override
     @Transactional
-    public void updateUserPermissions(Long userId, String role, List<String> permissions) {
+    public void updateUserPermissions(Long userId, String role, List<String> permissions, Long callerCommunityId) {
         AppUser user = appUserRepo.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+
+        if (callerCommunityId != null) {
+            Long targetCommunityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
+            if (!callerCommunityId.equals(targetCommunityId)) {
+                throw new UnauthorizedActionException("Access denied: target user belongs to another community");
+            }
+        }
 
         rolePermissionRepo.deleteByUserId(userId);
 

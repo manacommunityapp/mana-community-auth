@@ -12,6 +12,8 @@ import org.springframework.http.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Tag;
+
 /**
  * Full-stack integration test for the Auth API.
  * Boots the complete Spring context against a TestContainers PostgreSQL.
@@ -19,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * Run: mvn failsafe:integration-test  (or -Dgroups=integration)
  */
+@Tag("integration")
 @DisplayName("Auth API — Integration")
 class AuthApiIntegrationTest extends BaseIntegrationTest {
 
