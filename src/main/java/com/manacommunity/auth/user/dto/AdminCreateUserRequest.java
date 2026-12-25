@@ -49,7 +49,7 @@ public class AdminCreateUserRequest {
     private String occupancyStatus;     // Owner / Tenant / Staff
 
     // ── Account & role ──
-    private String password;            // optional; a temporary password is set when blank
+    private String password;            // optional; a random one that nobody sees is set when blank
     private String role;                // UI role: admin/committee/resident/security/vendor/staff
 
     // ── Notification preferences ──

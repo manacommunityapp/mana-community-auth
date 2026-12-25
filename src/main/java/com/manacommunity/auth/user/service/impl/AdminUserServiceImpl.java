@@ -23,7 +23,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -32,8 +34,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class AdminUserServiceImpl implements AdminUserService {
 
-    /** Used when the admin leaves the password blank; the user resets it later. */
-    private static final String DEFAULT_TEMP_PASSWORD = "TempPass123!";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AppUserRepository userRepository;
     private final CommunityRepository communityRepository;
@@ -60,11 +61,14 @@ public class AdminUserServiceImpl implements AdminUserService {
 
         String fullName = (req.getFirstName().trim() + " " + req.getLastName().trim()).trim();
 
-        // 3. Password (temporary when blank) + strength policy (also rejects
-        //    passwords derived from the user's own data).
-        String rawPassword = (req.getPassword() == null || req.getPassword().isBlank())
-                ? DEFAULT_TEMP_PASSWORD : req.getPassword();
-        PasswordPolicy.validate(rawPassword, Arrays.asList(email, fullName, phone, community.getName()));
+        // 3. Password: the one the admin typed, checked against the strength policy (which also rejects
+        //    passwords derived from the user's own data), or a random one that nobody ever sees.
+        String rawPassword = req.getPassword();
+        if (rawPassword == null || rawPassword.isBlank()) {
+            rawPassword = randomPassword();
+        } else {
+            PasswordPolicy.validate(rawPassword, Arrays.asList(email, fullName, phone, community.getName()));
+        }
 
         // 4. Resolve the role (UI value -> backend role) scoped to the community.
         String backendRole = mapRole(req.getRole());
@@ -107,6 +111,13 @@ public class AdminUserServiceImpl implements AdminUserService {
 
         auditLog.record(AuditLogService.Action.REGISTER, saved.getId(), saved.getEmail());
         return saved;
+    }
+
+    /** The person replaces it with "Forgot password"; it is not returned or logged. */
+    private static String randomPassword() {
+        byte[] bytes = new byte[24];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private Community resolveCommunity(AdminCreateUserRequest req) {
