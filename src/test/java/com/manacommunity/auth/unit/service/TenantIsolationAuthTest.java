@@ -57,10 +57,24 @@ class TenantIsolationAuthTest {
         KycVerificationRequest kyc = KycVerificationRequest.builder()
                 .id(77L).residentId(55L).communityId(200L).status("PENDING").build();
         when(kycRepo.findById(77L)).thenReturn(Optional.of(kyc));
-        KycVerificationService kycSvc = new KycVerificationService(kycRepo, kycApiClient, idProtector);
+        KycVerificationService kycSvc = new KycVerificationService(kycRepo, kycApiClient, idProtector, appUserRepo);
         assertThatThrownBy(() -> kycSvc.approveManualKyc(77L, 1L, 100L, false))
                 .isInstanceOf(UnauthorizedActionException.class);
         assertThatThrownBy(() -> kycSvc.verifyAadhaarOtp(77L, "123456", 99L, 200L, false))
+                .isInstanceOf(UnauthorizedActionException.class);
+
+        AppUser platformAdminInSameComm = AppUser.builder()
+                .id(66L)
+                .role("SUPER_ADMIN")
+                .community(Community.builder().id(100L).name("C1").type("APARTMENT").active(true).build())
+                .build();
+        when(appUserRepo.findById(66L)).thenReturn(Optional.of(platformAdminInSameComm));
+        KycVerificationRequest platformAdminKyc = KycVerificationRequest.builder()
+                .id(78L).residentId(66L).communityId(100L).status("PENDING").build();
+        when(kycRepo.findById(78L)).thenReturn(Optional.of(platformAdminKyc));
+        assertThatThrownBy(() -> kycSvc.approveManualKyc(78L, 1L, 100L, false))
+                .isInstanceOf(UnauthorizedActionException.class);
+        assertThatThrownBy(() -> kycSvc.rejectKyc(78L, 1L, "nope", 100L, false))
                 .isInstanceOf(UnauthorizedActionException.class);
 
         DataDeletionRequest del = DataDeletionRequest.builder()

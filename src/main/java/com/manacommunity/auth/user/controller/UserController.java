@@ -234,6 +234,12 @@ public class UserController {
                 throw new com.manacommunity.common.exception.UnauthorizedActionException(
                         "Access denied: user belongs to another community.");
             }
+            String targetRole = target.getRole();
+            if (targetRole != null && ("SUPER_ADMIN".equalsIgnoreCase(targetRole)
+                    || "PLATFORM_ADMIN".equalsIgnoreCase(targetRole))) {
+                throw new com.manacommunity.common.exception.UnauthorizedActionException(
+                        "Access denied: society admins cannot manage or review a platform admin.");
+            }
         }
         return target;
     }
