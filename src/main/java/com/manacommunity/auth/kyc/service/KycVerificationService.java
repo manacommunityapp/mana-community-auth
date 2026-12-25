@@ -2,6 +2,7 @@ package com.manacommunity.auth.kyc.service;
 
 import com.manacommunity.auth.kyc.entity.KycVerificationRequest;
 import com.manacommunity.auth.kyc.repository.KycVerificationRequestRepository;
+import com.manacommunity.auth.user.service.AccountRules;
 import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.common.user.repository.AppUserRepository;
 import lombok.RequiredArgsConstructor;
@@ -129,8 +130,7 @@ public class KycVerificationService {
         }
         if (req.getResidentId() != null) {
             appUserRepo.findById(req.getResidentId()).ifPresent(target -> {
-                String role = target.getRole();
-                if (role != null && ("SUPER_ADMIN".equalsIgnoreCase(role) || "PLATFORM_ADMIN".equalsIgnoreCase(role))) {
+                if (AccountRules.isPlatformAdmin(target) || target.hasRole("PLATFORM_ADMIN")) {
                     throw new UnauthorizedActionException(
                             "Access denied: society admins cannot approve or reject a platform admin's KYC request");
                 }

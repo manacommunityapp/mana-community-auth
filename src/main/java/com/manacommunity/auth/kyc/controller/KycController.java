@@ -9,6 +9,7 @@ import com.manacommunity.auth.kyc.service.KycVerificationService;
 import com.manacommunity.common.dto.ApiResponse;
 import com.manacommunity.common.user.model.AppUser;
 import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.auth.user.service.AccountRules;
 import com.manacommunity.auth.user.service.LoggedInUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -120,7 +121,7 @@ public class KycController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal) {
         AppUser user = loggedInUserService.resolve(principal);
-        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        boolean isSuperAdmin = AccountRules.isPlatformAdmin(user);
         Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
         KycVerificationRequest result = kycService.approveManualKyc(id, user.getId(), communityId, isSuperAdmin);
         return ResponseEntity.ok(ApiResponse.ok(result, "KYC approved"));
@@ -133,7 +134,7 @@ public class KycController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestBody KycRejectRequest req) {
         AppUser user = loggedInUserService.resolve(principal);
-        boolean isSuperAdmin = "SUPER_ADMIN".equalsIgnoreCase(user.getRole());
+        boolean isSuperAdmin = AccountRules.isPlatformAdmin(user);
         Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : null;
         KycVerificationRequest result = kycService.rejectKyc(id, user.getId(), req.getReason(), communityId, isSuperAdmin);
         return ResponseEntity.ok(ApiResponse.ok(result, "KYC rejected"));

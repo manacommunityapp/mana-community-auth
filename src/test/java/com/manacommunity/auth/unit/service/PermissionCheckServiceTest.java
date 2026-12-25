@@ -20,6 +20,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -64,7 +65,7 @@ class PermissionCheckServiceTest {
             rp.setUser(admin);
 
             when(loggedInUserService.resolve(any())).thenReturn(admin);
-            when(rolePermissionRepository.findByUserId(admin.getId())).thenReturn(List.of(rp));
+            when(rolePermissionRepository.effectivePermissionKeys(admin)).thenReturn(Set.of(rp.getPermissionKey()));
 
             assertThat(permissionCheckService.hasAnyPermission(
                     principal(admin), "VIEW_SPORTS_MAIN")).isTrue();
@@ -75,8 +76,7 @@ class PermissionCheckServiceTest {
         void noMatchingPermission() {
             AppUser member = TestDataBuilder.memberUser();
             when(loggedInUserService.resolve(any())).thenReturn(member);
-            when(rolePermissionRepository.findByUserId(member.getId())).thenReturn(List.of());
-            when(rolePermissionRepository.findByRoleIgnoreCase("MEMBER")).thenReturn(List.of());
+            when(rolePermissionRepository.effectivePermissionKeys(member)).thenReturn(Set.of());
 
             assertThat(permissionCheckService.hasAnyPermission(
                     principal(member), "CREATE_EDIT_SPORTS_MAIN")).isFalse();
@@ -90,8 +90,7 @@ class PermissionCheckServiceTest {
             RolePermission rp = TestDataBuilder.rolePermission(role, "VIEW_SPORTS_MAIN");
 
             when(loggedInUserService.resolve(any())).thenReturn(member);
-            when(rolePermissionRepository.findByUserId(member.getId())).thenReturn(List.of());
-            when(rolePermissionRepository.findByRoleIgnoreCase("MEMBER")).thenReturn(List.of(rp));
+            when(rolePermissionRepository.effectivePermissionKeys(member)).thenReturn(Set.of(rp.getPermissionKey()));
 
             assertThat(permissionCheckService.hasAnyPermission(
                     principal(member), "VIEW_SPORTS_MAIN")).isTrue();
@@ -107,8 +106,7 @@ class PermissionCheckServiceTest {
         void throwsWhenMissing() {
             AppUser member = TestDataBuilder.memberUser();
             when(loggedInUserService.resolve(any())).thenReturn(member);
-            when(rolePermissionRepository.findByUserId(anyLong())).thenReturn(List.of());
-            when(rolePermissionRepository.findByRoleIgnoreCase(anyString())).thenReturn(List.of());
+            when(rolePermissionRepository.effectivePermissionKeys(member)).thenReturn(Set.of());
 
             assertThatThrownBy(() ->
                     permissionCheckService.requireAnyPermission(
@@ -125,7 +123,7 @@ class PermissionCheckServiceTest {
             RolePermission rp = TestDataBuilder.rolePermission(role, "CREATE_EDIT_SPORTS_MAIN");
 
             when(loggedInUserService.resolve(any())).thenReturn(admin);
-            when(rolePermissionRepository.findByUserId(admin.getId())).thenReturn(List.of(rp));
+            when(rolePermissionRepository.effectivePermissionKeys(admin)).thenReturn(Set.of(rp.getPermissionKey()));
 
             assertThatCode(() ->
                     permissionCheckService.requireAnyPermission(

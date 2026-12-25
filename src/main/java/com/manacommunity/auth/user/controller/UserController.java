@@ -9,6 +9,7 @@ import com.manacommunity.common.dto.PagedResponse;
 import com.manacommunity.common.user.model.AppUser;
 import com.manacommunity.auth.user.dto.UserResponse;
 import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.auth.user.service.AccountRules;
 import com.manacommunity.auth.user.service.LoggedInUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -30,24 +31,7 @@ public class UserController {
     private final com.manacommunity.auth.service.CommunityModuleService communityModuleService;
 
     private java.util.List<String> getPermissionsForUser(AppUser user) {
-        if (user.getRole() == null) {
-            return java.util.Collections.emptyList();
-        }
-        java.util.List<com.manacommunity.common.model.RolePermission> userPerms = rolePermissionRepo.findByUserId(user.getId());
-        if (!userPerms.isEmpty()) {
-            return userPerms.stream()
-                    .map(com.manacommunity.common.model.RolePermission::getPermissionKey)
-                    .toList();
-        }
-        if (user.getRoleEntity() != null) {
-            return user.getRoleEntity().getPermissions().stream()
-                    .map(com.manacommunity.common.model.RolePermission::getPermissionKey)
-                    .toList();
-        }
-        return rolePermissionRepo.findByRoleIgnoreCase(user.getRole()).stream()
-                .filter(rp -> rp.getUser() == null)
-                .map(com.manacommunity.common.model.RolePermission::getPermissionKey)
-                .toList();
+        return java.util.List.copyOf(rolePermissionRepo.effectivePermissionKeys(user));
     }
 
     private java.util.List<String> getEnabledModules(AppUser user) {
@@ -197,8 +181,10 @@ public class UserController {
             @AuthenticationPrincipal UserPrincipal principal) {
         AppUser loggedInUser = loggedInUserService.resolve(principal);
         // Non-super-admins may only create users within their own community.
-        if (!ROLE_SUPER_ADMIN.equals(loggedInUser.getRole()) && loggedInUser.getCommunity() != null) {
-            req.setCommunityId(loggedInUser.getCommunity().getId());
+        AccountRules.requireMayGrant(loggedInUser, req.getRole());
+        Long society = AccountRules.societyOf(loggedInUser);
+        if (society != null) {
+            req.setCommunityId(society);
             req.setInviteCode(null);
         }
 
@@ -227,20 +213,7 @@ public class UserController {
         AppUser loggedInUser = loggedInUserService.resolve(principal);
         AppUser target = appUserRepo.findById(id)
                 .orElseThrow(() -> new com.manacommunity.common.exception.ResourceNotFoundException("User", id));
-        if (!ROLE_SUPER_ADMIN.equalsIgnoreCase(loggedInUser.getRole())) {
-            Long callerComm = loggedInUser.getCommunity() != null ? loggedInUser.getCommunity().getId() : null;
-            Long targetComm = target.getCommunity() != null ? target.getCommunity().getId() : null;
-            if (callerComm == null || !callerComm.equals(targetComm)) {
-                throw new com.manacommunity.common.exception.UnauthorizedActionException(
-                        "Access denied: user belongs to another community.");
-            }
-            String targetRole = target.getRole();
-            if (targetRole != null && ("SUPER_ADMIN".equalsIgnoreCase(targetRole)
-                    || "PLATFORM_ADMIN".equalsIgnoreCase(targetRole))) {
-                throw new com.manacommunity.common.exception.UnauthorizedActionException(
-                        "Access denied: society admins cannot manage or review a platform admin.");
-            }
-        }
+        AccountRules.requireMayManage(loggedInUser, target);
         return target;
     }
 
@@ -293,6 +266,10 @@ public class UserController {
             throw new com.manacommunity.common.exception.InvalidInputException("Role is required");
         }
         
+        AppUser caller = loggedInUserService.resolve(principal);
+        AccountRules.requireMayGrant(caller, newRole);
+        AccountRules.requireRolesHeldHere(caller, user);
+
         String normRole = newRole.toUpperCase();
         user.setRole(normRole);
         
@@ -303,6 +280,7 @@ public class UserController {
             throw new com.manacommunity.common.exception.InvalidInputException("Failed to resolve role: " + normRole);
         }
         user.setRoleEntity(roleEntity);
+        user.setRoleCommunityId(communityId);
         appUserRepo.save(user);
 
         // Delete old user-specific permissions
