@@ -1,14 +1,15 @@
 package com.manacommunity.auth.controller;
 
-import static com.manacommunity.common.constants.PermissionConstants.*;
 import com.manacommunity.common.user.model.AppUser;
 import com.manacommunity.common.model.Role;
+import com.manacommunity.common.user.repository.AppUserRepository;
 import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.auth.user.service.AccountRules;
 import com.manacommunity.auth.user.service.LoggedInUserService;
+import com.manacommunity.common.exception.ResourceNotFoundException;
 import com.manacommunity.auth.service.RolePermissionService;
 import com.manacommunity.auth.service.RoleService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-@Slf4j
 @RestController
 @RequestMapping("/api/roles")
 @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','COMMUNITY_ADMIN')")
@@ -27,6 +27,7 @@ public class RolePermissionController {
     private final RolePermissionService rolePermissionService;
     private final LoggedInUserService loggedInUserService;
     private final RoleService roleService;
+    private final AppUserRepository appUserRepo;
 
     /**
      * GET /api/roles/permissions
@@ -35,7 +36,7 @@ public class RolePermissionController {
     @GetMapping("/permissions")
     public ResponseEntity<Map<String, List<String>>> getAllRolePermissions(
             @AuthenticationPrincipal UserPrincipal principal) {
-        Long communityId = resolveCommunityId(principal);
+        Long communityId = AccountRules.societyOf(loggedInUserService.resolve(principal));
         return ResponseEntity.ok(rolePermissionService.getAllRolePermissions(communityId));
     }
 
@@ -50,8 +51,14 @@ public class RolePermissionController {
             @RequestParam(required = false) Long userId,
             @AuthenticationPrincipal UserPrincipal principal) {
 
-        Long communityId = resolveCommunityId(principal);
+        AppUser caller = loggedInUserService.resolve(principal);
+        Long communityId = AccountRules.societyOf(caller);
+        AccountRules.requireMayGrant(caller, role);
         if (userId != null) {
+            AppUser target = appUserRepo.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+            AccountRules.requireMayManage(caller, target);
+            AccountRules.requireRolesHeldHere(caller, target);
             rolePermissionService.updateUserPermissions(userId, role, permissions, communityId);
         } else {
             rolePermissionService.updateRolePermissions(role, communityId, permissions);
@@ -73,21 +80,11 @@ public class RolePermissionController {
      * Creates a new role.
      */
     @PostMapping
-    public ResponseEntity<?> createRole(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> createRole(@RequestBody Map<String, String> body,
+            @AuthenticationPrincipal UserPrincipal principal) {
         String roleName = body.get("name");
+        AccountRules.requireMayGrant(loggedInUserService.resolve(principal), roleName);
         Role saved = roleService.createRole(roleName);
         return ResponseEntity.ok(saved);
-    }
-
-    private Long resolveCommunityId(UserPrincipal principal) {
-        if (principal == null) return null;
-        try {
-            AppUser user = loggedInUserService.resolve(principal);
-            if (ROLE_SUPER_ADMIN.equalsIgnoreCase(user.getRole())) return null;
-            return user.getCommunity() != null ? user.getCommunity().getId() : null;
-        } catch (Exception ex) {
-            log.warn("Failed to resolve community for principal: {}", ex.getMessage());
-            return null;
-        }
     }
 }

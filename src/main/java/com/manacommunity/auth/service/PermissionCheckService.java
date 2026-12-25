@@ -4,7 +4,6 @@ import com.manacommunity.auth.user.service.LoggedInUserService;
 
 import static com.manacommunity.common.constants.PermissionConstants.*;
 import com.manacommunity.common.user.model.AppUser;
-import com.manacommunity.common.model.RolePermission;
 import com.manacommunity.common.repository.RolePermissionRepository;
 import com.manacommunity.common.user.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
@@ -12,9 +11,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * PermissionCheckService — Centralized programmatic permission checking.
@@ -34,10 +31,10 @@ public class PermissionCheckService {
      */
     public boolean hasAnyPermission(UserPrincipal principal, String... requiredPermissions) {
         AppUser user = loggedInUserService.resolve(principal);
-        if (ROLE_SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
+        if (user.hasRole(ROLE_SUPER_ADMIN)) {
             return true;
         }
-        Set<String> userPerms = loadPermissionsFromDB(user);
+        Set<String> userPerms = rolePermissionRepository.effectivePermissionKeys(user);
         return Arrays.stream(requiredPermissions).anyMatch(userPerms::contains);
     }
 
@@ -56,29 +53,10 @@ public class PermissionCheckService {
      */
     public boolean hasAllPermissions(UserPrincipal principal, String... requiredPermissions) {
         AppUser user = loggedInUserService.resolve(principal);
-        if (ROLE_SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
+        if (user.hasRole(ROLE_SUPER_ADMIN)) {
             return true;
         }
-        Set<String> userPerms = loadPermissionsFromDB(user);
+        Set<String> userPerms = rolePermissionRepository.effectivePermissionKeys(user);
         return Arrays.stream(requiredPermissions).allMatch(userPerms::contains);
-    }
-
-    /**
-     * Load the user's effective permissions from the database.
-     * Priority: user-specific permissions > role-based permissions.
-     */
-    private Set<String> loadPermissionsFromDB(AppUser user) {
-        // 1. Check user-specific permissions first
-        List<RolePermission> userPerms = rolePermissionRepository.findByUserId(user.getId());
-        if (!userPerms.isEmpty()) {
-            return userPerms.stream()
-                    .map(RolePermission::getPermissionKey)
-                    .collect(Collectors.toSet());
-        }
-        // 2. Fall back to role-based permissions
-        List<RolePermission> rolePerms = rolePermissionRepository.findByRoleIgnoreCase(user.getRole());
-        return rolePerms.stream()
-                .map(RolePermission::getPermissionKey)
-                .collect(Collectors.toSet());
     }
 }
