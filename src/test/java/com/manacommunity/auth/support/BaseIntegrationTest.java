@@ -3,10 +3,11 @@ package com.manacommunity.auth.support;
 import com.manacommunity.auth.kyc.storage.FileStorageService;
 import com.manacommunity.common.email.EmailService;
 import com.manacommunity.common.transaction.TransactionClient;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -30,7 +31,6 @@ import org.thymeleaf.ITemplateEngine;
  */
 @Tag("integration")
 @Testcontainers
-@AutoConfigureWebTestClient
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
@@ -76,6 +76,15 @@ public abstract class BaseIntegrationTest {
         registry.add("spring.sql.init.schema-locations", () -> "classpath:sql/init-schema.sql");
     }
 
-    @Autowired
+    @LocalServerPort
+    private int port;
+
     protected WebTestClient webTestClient;
+
+    @BeforeEach
+    void initWebTestClient() {
+        this.webTestClient = WebTestClient.bindToServer(new JdkClientHttpConnector())
+                .baseUrl("http://localhost:" + port)
+                .build();
+    }
 }
