@@ -14,6 +14,8 @@ spring:
 
 app:
   insert-sample-data: false
+  cors:
+    allowed-origins: http://localhost:5173,http://localhost:3000
   security:
     mock-auth-enabled: false
     jwt:
