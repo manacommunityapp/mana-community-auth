@@ -1,21 +1,25 @@
 package com.manacommunity.auth.support;
 
+import com.manacommunity.auth.kyc.storage.FileStorageService;
+import com.manacommunity.common.email.EmailService;
+import com.manacommunity.common.transaction.TransactionClient;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.thymeleaf.ITemplateEngine;
 
 /**
  * Base class for full-stack integration tests.
  *
  * - Starts a real PostgreSQL container (shared across all subclasses via static)
  * - Boots the full Spring context on a random port
- * - mock-auth-enabled=true so requests are auto-authenticated as SUPER_ADMIN
  *
  * Run integration tests separately:
  *   mvn failsafe:integration-test  (or -Dgroups=integration)
@@ -28,10 +32,24 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-        "spring.jpa.hibernate.ddl-auto=update"
+        "spring.main.allow-bean-definition-overriding=true",
+        "spring.jpa.hibernate.ddl-auto=update",
+        "mana.kyc.id-pepper=test-kyc-pepper"
     }
 )
 public abstract class BaseIntegrationTest {
+
+    @MockitoBean
+    private EmailService emailService;
+
+    @MockitoBean
+    private ITemplateEngine templateEngine;
+
+    @MockitoBean
+    private FileStorageService fileStorageService;
+
+    @MockitoBean
+    private TransactionClient transactionClient;
 
     @SuppressWarnings("resource")
     @Container
