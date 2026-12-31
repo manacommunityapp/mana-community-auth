@@ -25,7 +25,7 @@ import java.util.List;
  * token raises a {@code 400} {@link ManaCommunityException}.
  */
 @Slf4j
-@Service
+@Service("authRecaptchaService")
 @RequiredArgsConstructor
 public class RecaptchaService {
 
