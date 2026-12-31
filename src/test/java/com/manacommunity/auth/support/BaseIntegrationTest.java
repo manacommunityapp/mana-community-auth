@@ -34,6 +34,7 @@ import org.thymeleaf.ITemplateEngine;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
+        "spring.main.web-application-type=servlet",
         "spring.main.allow-bean-definition-overriding=true",
         "spring.jpa.hibernate.ddl-auto=update",
         "mana.kyc.id-pepper=test-kyc-pepper"
