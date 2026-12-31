@@ -11,3 +11,17 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: false
+
+app:
+  insert-sample-data: false
+  security:
+    mock-auth-enabled: false
+    jwt:
+      secret: test-jwt-secret-change-me-0123456789abcdef0123456789
+      expiration-ms: 900000
+      refresh-expiration-ms: 604800000
+      issuer: mana-community
+    rate-limit:
+      enabled: false
+      max-requests: 100
+      window-seconds: 60
