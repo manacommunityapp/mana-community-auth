@@ -84,7 +84,7 @@ jobs:
 
       - name: Run Auth Integration Tests
         working-directory: service
-        run: sh ./mvnw test -Dtest="AuthApiIntegrationTest" -Dgroups=integration -DexcludedGroups="" -B
+        run: sh ./mvnw test -Dtest="AuthApiIntegrationTest" -Dgroups=integration -Dsurefire.excludedGroups="" -B
 
       - name: Upload Integration Test Reports
         if: always()

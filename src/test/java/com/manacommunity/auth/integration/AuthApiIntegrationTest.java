@@ -1,13 +1,17 @@
 package com.manacommunity.auth.integration;
 
+import com.manacommunity.auth.repository.CommunityRepository;
 import com.manacommunity.auth.user.dto.LoginRequest;
 import com.manacommunity.auth.user.dto.RegisterRequest;
 import com.manacommunity.auth.user.dto.AuthResponse;
 import com.manacommunity.auth.support.BaseIntegrationTest;
 import com.manacommunity.auth.support.TestDataBuilder;
+import com.manacommunity.common.model.Community;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +29,20 @@ import org.junit.jupiter.api.Tag;
 @DisplayName("Auth API — Integration")
 class AuthApiIntegrationTest extends BaseIntegrationTest {
 
+    @Autowired
+    private CommunityRepository communityRepository;
+
+    @BeforeEach
+    void ensureCommunitySeeded() {
+        communityRepository.findByInviteCode("INVITE123").orElseGet(() ->
+                communityRepository.save(Community.builder()
+                        .name("Test Community")
+                        .inviteCode("INVITE123")
+                        .type("APARTMENT")
+                        .active(true)
+                        .build()));
+    }
+
     // ── POST /api/auth/register ───────────────────────────────────────
 
     @Nested
@@ -34,12 +52,6 @@ class AuthApiIntegrationTest extends BaseIntegrationTest {
         @Test
         @DisplayName("full registration flow returns 201 with token")
         void successfulRegistration() {
-            // Seed a community first via the admin seed endpoint (mock-auth-enabled=true)
-            webTestClient.post()
-                    .uri("/api/admin/seed/all")
-                    .exchange()
-                    .expectStatus().isOk();
-
             RegisterRequest req = TestDataBuilder.registerRequest();
             // Use a unique email/phone to avoid conflicts across test runs
             req.setEmail("integration_" + System.currentTimeMillis() + "@test.com");
@@ -61,11 +73,6 @@ class AuthApiIntegrationTest extends BaseIntegrationTest {
         @Test
         @DisplayName("duplicate email returns 409")
         void duplicateEmailReturns409() {
-            webTestClient.post()
-                    .uri("/api/admin/seed/all")
-                    .exchange()
-                    .expectStatus().isOk();
-
             RegisterRequest req = TestDataBuilder.registerRequest();
             req.setEmail("dup_email_test@test.com");
             req.setPhone("8100000001");
@@ -94,11 +101,6 @@ class AuthApiIntegrationTest extends BaseIntegrationTest {
         @Test
         @DisplayName("wrong password returns 401/4xx")
         void wrongPasswordReturns401() {
-            webTestClient.post()
-                    .uri("/api/admin/seed/all")
-                    .exchange()
-                    .expectStatus().isOk();
-
             LoginRequest req = TestDataBuilder.loginRequest("admin@manacommunity.com", "wrong_password");
             webTestClient.post()
                     .uri("/api/auth/login")
