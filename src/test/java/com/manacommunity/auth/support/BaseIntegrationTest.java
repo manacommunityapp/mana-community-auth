@@ -28,7 +28,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-        "app.security.mock-auth-enabled=true",
         "spring.jpa.hibernate.ddl-auto=update"
     }
 )
